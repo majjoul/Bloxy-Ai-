@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مساعد الذكاء الاصطناعي</title>
+    <!-- Tailwind CSS للتصميم العصري -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- مكتبة Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- أيقونات Lucide الاحترافية -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* تخصيص شريط التمرير ليكون أنيقاً مثل ChatGPT/Claude */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #374151; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4B5563; }
+    </style>
+</head>
+<body class="bg-[#131314] text-gray-100 h-screen flex overflow-hidden font-sans">
+
+    <!-- القائمة الجانبية (Sidebar) -->
+    <aside id="sidebar" class="w-64 bg-[#1E1F20] border-l border-gray-800 flex flex-col justify-between transition-all duration-300 hidden md:flex">
+        <div class="p-3">
+            <!-- زر محادثة جديدة -->
+            <button id="new-chat-btn" class="w-full flex items-center gap-3 bg-[#282A2C] hover:bg-[#333537] text-sm font-medium py-3 px-4 rounded-xl transition border border-gray-700/50">
+                <i data-lucide="plus" class="w-4 h-4 text-blue-400"></i>
+                <span>محادثة جديدة</span>
+            </button>
+
+            <!-- سجل المحادثات -->
+            <div class="mt-6">
+                <p class="text-xs text-gray-400 px-3 mb-2 font-semibold">المحادثات الأخيرة</p>
+                <div id="chat-history" class="space-y-1">
+                    <button class="w-full text-right flex items-center gap-2.5 px-3 py-2.5 text-sm text-gray-300 hover:bg-[#282A2C] rounded-lg transition truncate">
+                        <i data-lucide="message-square" class="w-4 h-4 text-gray-400 shrink-0"></i>
+                        <span class="truncate">تطوير تطبيق ذكاء اصطناعي</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- إعدادات أسفل القائمة الجانبية -->
+        <div class="p-3 border-t border-gray-800 space-y-1">
+            <button id="supabase-status-btn" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-gray-300 hover:bg-[#282A2C] rounded-lg transition">
+                <i data-lucide="database" class="w-4 h-4 text-emerald-400"></i>
+                <span>حالة الربط بـ Supabase</span>
+            </button>
+            <button class="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-gray-300 hover:bg-[#282A2C] rounded-lg transition">
+                <i data-lucide="settings" class="w-4 h-4 text-gray-400"></i>
+                <span>الإعدادات</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- المحتوى الرئيسي -->
+    <div class="flex-1 flex flex-col h-full relative">
+        
+        <!-- الشريط العلوي (Header) -->
+        <header class="h-14 flex items-center justify-between px-4 border-b border-gray-800/60 bg-[#131314]/90 backdrop-blur-md">
+            <div class="flex items-center gap-3">
+                <button id="toggle-sidebar" class="p-2 hover:bg-[#282A2C] rounded-lg text-gray-400 md:hidden">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+                <div class="flex items-center gap-2 bg-[#1E1F20] px-3 py-1.5 rounded-lg border border-gray-800 cursor-pointer hover:bg-[#282A2C] transition">
+                    <span class="font-semibold text-sm bg-gradient-to-l from-blue-400 via-purple-400 to-indigo-400 bg-clip-text text-transparent">AI Assistant Pro</span>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400"></i>
+                </div>
+            </div>
+            
+            <button id="clear-chat-btn" title="مسح المحادثة الحالية" class="p-2 hover:bg-[#282A2C] rounded-lg text-gray-400 hover:text-red-400 transition">
+                <i data-lucide="trash-2" class="w-5 h-5"></i>
+            </button>
+        </header>
+
+        <!-- منطقة عرض الرسائل -->
+        <main id="chat-container" class="flex-1 overflow-y-auto px-4 py-6">
+            <div id="messages-wrapper" class="max-w-3xl mx-auto space-y-6">
+                
+                <!-- شاشة الترحيب الافتراضية -->
+                <div id="welcome-screen" class="text-center py-12 space-y-6">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                        <i data-lucide="sparkles" class="w-8 h-8 text-white"></i>
+                    </div>
+                    <h1 class="text-2xl md:text-3xl font-bold bg-gradient-to-l from-gray-100 to-gray-400 bg-clip-text text-transparent">
+                        أهلاً بك! كيف أقدر أساعدك اليوم؟
+                    </h1>
+                    <!-- اقتراحات سريعة -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto text-right">
+                        <button onclick="setPrompt('حلل لي هذه الصورة واشرح محتواها بالتفصيل')" class="p-3.5 bg-[#1E1F20] hover:bg-[#282A2C] border border-gray-800 rounded-xl text-sm text-gray-300 transition flex items-center justify-between group">
+                            <span>🖼️ تحليل وشرح الصور</span>
+                            <i data-lucide="arrow-up-left" class="w-4 h-4 opacity-0 group-hover:opacity-100 transition text-blue-400"></i>
+                        </button>
+                        <button onclick="setPrompt('اكتب لي كود برمجي نظيف واحترافي')" class="p-3.5 bg-[#1E1F20] hover:bg-[#282A2C] border border-gray-800 rounded-xl text-sm text-gray-300 transition flex items-center justify-between group">
+                            <span>💻 كتابة وتصحيح الأكواد</span>
+                            <i data-lucide="arrow-up-left" class="w-4 h-4 opacity-0 group-hover:opacity-100 transition text-blue-400"></i>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- منطقة الإدخال السفلية (Prompt Box) -->
+        <footer class="p-4 bg-[#131314]">
+            <div class="max-w-3xl mx-auto">
+                <div class="bg-[#1E1F20] border border-gray-700/70 focus-within:border-gray-500 rounded-2xl p-2 shadow-xl transition">
+                    
+                    <!-- معاينة الصورة المرفوعة قبل الإرسال -->
+                    <div id="image-preview-container" class="hidden px-3 pt-2 pb-1 relative w-fit">
+                        <img id="image-preview" src="" alt="معاينة" class="h-20 w-20 object-cover rounded-xl border border-gray-600">
+                        <button id="remove-image-btn" class="absolute -top-1 -left-1 bg-gray-900 text-gray-200 hover:text-red-400 rounded-full p-1 border border-gray-700 shadow">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <!-- حقل الكتابة -->
+                    <textarea id="user-input" rows="1" placeholder="اسأل أي شيء، أو ارفع صورة..." class="w-full bg-transparent text-gray-100 placeholder-gray-400 px-3 py-2 focus:outline-none resize-none max-h-40 text-base"></textarea>
+
+                    <!-- شريط الأزرار أسفل حقل الكتابة -->
+                    <div class="flex items-center justify-between px-2 pt-1">
+                        <div class="flex items-center gap-1">
+                            <!-- زر رفع صورة -->
+                            <label title="إرفاق صورة" class="p-2 text-gray-400 hover:text-gray-200 hover:bg-[#282A2C] rounded-xl cursor-pointer transition">
+                                <i data-lucide="image-plus" class="w-5 h-5"></i>
+                                <input type="file" id="image-input" accept="image/*" class="hidden">
+                            </label>
+                            <!-- زر المايكروفون (شكلي/جاهز للتطوير) -->
+                            <button title="إدخال صوتي" class="p-2 text-gray-400 hover:text-gray-200 hover:bg-[#282A2C] rounded-xl transition">
+                                <i data-lucide="mic" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+
+                        <!-- زر الإرسال -->
+                        <button id="send-btn" class="bg-blue-600 hover:bg-blue-500 disabled:bg-gray-700 disabled:text-gray-500 text-white p-2.5 rounded-xl transition flex items-center justify-center shadow-md">
+                            <i data-lucide="arrow-up" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+                <p class="text-center text-[11px] text-gray-500 mt-2">مدعوم بـ Supabase • يمكن للذكاء الاصطناعي ارتكاب أخطاء، يرجى التحقق من المعلومات المهمة.</p>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // تفعيل الأيقونات
+        lucide.createIcons();
+
+        // ==========================================
+        // 1. إعدادات Supabase (ضع بيانات مشروعك هنا)
+        // ==========================================
+        const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+        const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+        const supabaseClient = (SUPABASE_URL !== 'YOUR_SUPABASE_URL') 
+            ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) 
+            : null;
+
+        // عناصر الواجهة
+        const chatContainer = document.getElementById('chat-container');
+        const messagesWrapper = document.getElementById('messages-wrapper');
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const imageInput = document.getElementById('image-input');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const removeImageBtn = document.getElementById('remove-image-btn');
+        const sidebar = document.getElementById('sidebar');
+        const toggleSidebarBtn = document.getElementById('toggle-sidebar');
+
+        let selectedFile = null;
+
+        // فتح/إغلاق القائمة الجانبية في الجوال
+        toggleSidebarBtn.addEventListener('click', () => {
+            sidebar.classList.toggle('hidden');
+            sidebar.classList.toggle('fixed');
+            sidebar.classList.toggle('inset-y-0');
+            sidebar.classList.toggle('right-0');
+            sidebar.classList.toggle('z-50');
+        });
+
+        // تكبير حقل النص تلقائياً أثناء الكتابة
+        userInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+
+        // إرسال عند الضغط على Enter (بدون Shift)
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // اختيار صورة وعرض معاينتها
+        imageInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                selectedFile = file;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    imagePreview.src = event.target.result;
+                    imagePreviewContainer.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // إلغاء الصورة المختارة
+        removeImageBtn.addEventListener('click', () => {
+            selectedFile = null;
+            imageInput.value = '';
+            imagePreviewContainer.classList.add('hidden');
+        });
+
+        // تعبئة اقتراح سريع
+        function setPrompt(text) {
+            userInput.value = text;
+            userInput.focus();
+        }
+
+        // دالة رفع الصورة إلى Supabase Storage
+        async function uploadImageToSupabase(file) {
+            if (!supabaseClient) return URL.createObjectURL(file); // عرض محلي مؤقت إذا لم يتم الربط بعد
+            const fileName = `${Date.now()}_${file.name}`;
+            const { data, error } = await supabaseClient.storage
+                .from('chat-images')
+                .upload(fileName, file);
+
+            if (error) {
+                console.error('خطأ في رفع الصورة:', error);
+                return URL.createObjectURL(file);
+            }
+            const { data: publicUrlData } = supabaseClient.storage
+                .from('chat-images')
+                .getPublicUrl(fileName);
+            return publicUrlData.publicUrl;
+        }
+
+        // إضافة رسالة إلى الواجهة
+        function appendMessage(role, text, imageUrl = null) {
+            if (welcomeScreen) welcomeScreen.style.display = 'none';
+
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `flex gap-4 ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+
+            if (role === 'user') {
+                msgDiv.innerHTML = `
+                    <div class="bg-[#282A2C] text-gray-100 px-4 py-3 rounded-2xl rounded-tl-sm max-w-[80%] space-y-2 shadow">
+                        ${imageUrl ? `<img src="${imageUrl}" class="max-h-60 rounded-xl border border-gray-700">` : ''}
+                        ${text ? `<p class="leading-relaxed whitespace-pre-wrap">${text}</p>` : ''}
+                    </div>
+                `;
+            } else {
+                msgDiv.innerHTML = `
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center shrink-0 mt-1">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
+                    </div>
+                    <div class="flex-1 space-y-2 max-w-[85%]">
+                        <div class="text-gray-200 leading-relaxed whitespace-pre-wrap">${text}</div>
+                        <div class="flex items-center gap-2 pt-1">
+                            <button onclick="navigator.clipboard.writeText(this.parentElement.previousElementSibling.innerText)" title="نسخ الرد" class="p-1.5 text-gray-400 hover:text-gray-200 hover:bg-[#282A2C] rounded-lg transition">
+                                <i data-lucide="copy" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            messagesWrapper.appendChild(msgDiv);
+            lucide.createIcons();
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // إرسال الرسالة
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text && !selectedFile) return;
+
+            const currentFile = selectedFile;
+            let uploadedImageUrl = null;
+
+            // تفريغ المدخلات فوراً
+            userInput.value = '';
+            userInput.style.height = 'auto';
+            selectedFile = null;
+            imageInput.value = '';
+            imagePreviewContainer.classList.add('hidden');
+
+            if (currentFile) {
+                uploadedImageUrl = await uploadImageToSupabase(currentFile);
+            }
+
+            appendMessage('user', text, uploadedImageUrl);
+
+            // محاكاة رد الذكاء الاصطناعي (الخطوة القادمة سنربطه بـ API حقيقي)
+            setTimeout(() => {
+                const reply = uploadedImageUrl 
+                    ? `تم استلام صورتك بنجاح! ${text ? `بخصوص سؤالك: "${text}"، ` : ''}الواجهة الآن جاهزة بالكامل، والخطوة الجاية نربطها بنموذج ذكاء اصطناعي حقيقي عشان يحلل الصورة ويجاوبك.`
+                    : `أهلاً! وصلتني رسالتك: "${text}". التصميم والأزرار شغالة تمام، جاهز نربطها بـ Supabase و API الذكاء الاصطناعي متى ما حبيت!`;
+                appendMessage('ai', reply);
+            }, 600);
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        document.getElementById('new-chat-btn').addEventListener('click', () => location.reload());
+        document.getElementById('clear-chat-btn').addEventListener('click', () => location.reload());
+    </script>
+</body>
+</html>
